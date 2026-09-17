@@ -530,8 +530,11 @@ def rmsExternal(cap_dir, arch_dir, cfg):
     if 'test' not in hname:
         hname = cfg.stationID
 
-    mp4name = os.path.basename(cap_dir) + '_timelapse.mp4'
-    if os.path.isfile(os.path.join(arch_dir, mp4name)):
+    mp4name = None
+    mp4s = glob.glob(f'{arch_dir}/*_timelapse.mp4')
+    if len(mp4s) > 0:
+        fullmp4name = mp4s[0]
+        mp4name = os.path.split(fullmp4name)[1]
         if os.path.exists(os.path.join(srcdir, 'token.pickle')):
             # upload mp4 to youtube
             already_done = []
@@ -545,7 +548,7 @@ def rmsExternal(cap_dir, arch_dir, cfg):
                 tackleylog.info('uploading {:s} to youtube'.format(mp4name))
                 for retries in range(0,5):
                     try:
-                        if stu.main(msg, os.path.join(arch_dir, mp4name)):
+                        if stu.main(msg, fullmp4name):
                             # reload the done list in case its been updated by another process
                             already_done = open(os.path.join(srcdir, '.ytdone')).readlines()
                             already_done = [x.strip() for x in already_done]
@@ -564,7 +567,7 @@ def rmsExternal(cap_dir, arch_dir, cfg):
             else:
                 tackleylog.info('already uploaded {:s}'.format(mp4name))
     else:
-        tackleylog.info(f'{mp4name} not found')
+        tackleylog.info(f'no timelapse found in {arch_dir}')
     
     if localcfg['mqtt']['domq'] == '1' and gotSTMQ:
         tackleylog.info('sending to MQ')
@@ -581,8 +584,7 @@ def rmsExternal(cap_dir, arch_dir, cfg):
 
         # upload the MP4 to S3 or a website
         hn = localcfg['postprocess']['host']
-        fn = os.path.join(arch_dir, mp4name)
-        if os.path.isfile(fn):
+        if mp4name and os.path.isfile(fullmp4name):
             splits = mp4name.split('_')
             stn = splits[0]
             yymm = splits[1]
@@ -598,12 +600,12 @@ def rmsExternal(cap_dir, arch_dir, cfg):
             target=hn[5:]
             outf = '{:s}/{:s}/{:s}'.format(stn, yymm, mp4name[:15]+'_timelapse.mp4')
             try: 
-                s3.meta.client.upload_file(fn, target, outf, ExtraArgs ={'ContentType': 'video/mp4'})
+                s3.meta.client.upload_file(fullmp4name, target, outf, ExtraArgs ={'ContentType': 'video/mp4'})
             except Exception as e:
                 tackleylog.warning('upload to S3 failed')
                 tackleylog.info(e, exc_info=True)
         else:
-            tackleylog.info(f'{fn} not found')
+            tackleylog.info(f'{fullmp4name} not found')
         # upload daily stack
         tackleylog.info('uploading daily stack')
         pushLatestDailyStack(cfg, arch_dir, localcfg, s3)
