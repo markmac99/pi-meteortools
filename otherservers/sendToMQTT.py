@@ -5,11 +5,31 @@
 #
 
 import paho.mqtt.client as mqtt
+from paho.mqtt.publish import multiple
 import os
 import sys
 import platform 
 from crontab import CronTab
 import configparser
+import datetime
+import shutil
+import ssl
+import subprocess
+
+try:
+    from psutil import boot_time
+    boottime = True
+except:
+    boottime = False
+
+
+def getBootTime():
+    if boottime:
+        last_reboot = boot_time()
+        return datetime.datetime.fromtimestamp(last_reboot).strftime('%Y-%m-%dT%H:%M:%SZ')
+    else:
+        print('boot time not available')
+        return 'unavailable'
 
 
 def addCrontabs():
@@ -25,44 +45,70 @@ def addCrontabs():
     return 
 
 
-# The callback function. It will be triggered when trying to connect to the MQTT broker
-def on_connect(client, userdata, flags, rc):
-    if rc == 0:
-        print("Connected success")
+def getTlsConfig(localcfg):
+    mqport = int(localcfg['mqtt']['mqport'])
+    cafile = localcfg['mqtt'].get('cafile', '')
+    if cafile:
+        tls = {'ca_certs':cafile, 'cert_reqs':ssl.CERT_NONE, 'tls_version':ssl.PROTOCOL_TLS}
+    elif mqport == 8883:
+        tls = {'ca_certs':None, 'cert_reqs':ssl.CERT_NONE, 'tls_version':ssl.PROTOCOL_TLS}
     else:
-        print("Connected fail with code", rc)
+        tls = None
+    return tls
 
 
-def on_publish(client, userdata, result):
-    #print('data published - {}'.format(result))
-    return
+def clientId(base):
+    # MQTT client IDs must be unique per broker. Include the hostname so
+    # several RMS hosts sharing one broker don't disconnect each other.
+    return f'{base}-{platform.node()}'
 
 
-def sendOtherData(cputemp, diskspace, localcfg=None):
+def getCpuTemp():
+    if sys.platform != 'win32':
+        if os.path.isfile('/sys/class/thermal/thermal_zone0/temp'):
+            cputemp = float(open('/sys/class/thermal/thermal_zone0/temp', 'r').readline().strip())/1000
+        else:
+            data = subprocess.check_output(['sensors', '-u']).decode('utf-8')
+            data = data.split('\n')
+            coretemps = [x for x in data if 'temp' in x and 'crit' not in x and ':' in x]
+            ctmax = 0
+            for ct in coretemps:
+                thist = float(ct.split(':')[1])
+                ctmax = max(thist, ctmax)
+            cputemp = ctmax
+    else:
+        print('cputemp not supported on windows')
+        cputemp=0
+    return cputemp
+
+
+def sendOtherData(cputemp=None, diskspace=None, localcfg=None):
     if localcfg is None:
         srcdir = os.path.split(os.path.abspath(__file__))[0]
         localcfg = configparser.ConfigParser()
         localcfg.read(os.path.join(srcdir, 'config.ini'))
+
     broker = localcfg['mqtt']['broker']
+    mqport = int(localcfg['mqtt']['mqport'])
+    auth = {'username': localcfg['mqtt']['username'], 'password': localcfg['mqtt']['password']}
+    tls = getTlsConfig(localcfg)
+    clientid = clientId('serverstatus')
+
     hname = platform.uname().node
-    client = mqtt.Client(hname)
-    client.on_connect = on_connect
-    client.on_publish = on_publish
-    if localcfg['mqtt']['username'] != '':
-        client.username_pw_set(localcfg['mqtt']['username'], localcfg['mqtt']['password'])
-    client.connect(broker, 1883, 60)
-    if len(cputemp) > 2:
-        cputemp = cputemp[:-2]
-    else:
-        cputemp = 0
-    if len(diskspace) > 1:
-        diskspace = diskspace[:-1]
-    else:
-        diskspace = 0
-    topic = f'servers/{hname}/cputemp'
-    ret = client.publish(topic, payload=cputemp, qos=0, retain=False)
-    topic = f'servers/{hname}/diskspace'
-    ret = client.publish(topic, payload=diskspace, qos=0, retain=False)
+
+    usage = shutil.disk_usage('.')
+    # this shows how much space is unavailable. (not the same as 'used')
+    diskspace = round((1 - usage.free/usage.total)*100, 2)
+    cputemp = getCpuTemp()
+    lastboot = getBootTime()
+
+    topicroot = 'servers'
+    msgs = [(f'{topicroot}/{hname}/cputemp', cputemp, 1, True),
+            (f'{topicroot}/{hname}/diskspace', diskspace,1, True),
+            (f'{topicroot}/{hname}/lastboot', lastboot,1, True)]
+    
+    ret = multiple(msgs=msgs, hostname=broker, port=mqport, client_id=clientid, keepalive=60, auth=auth, tls=tls)
+
     return ret
 
 
@@ -72,16 +118,17 @@ def test_mqtt(localcfg=None):
         localcfg = configparser.ConfigParser()
         localcfg.read(os.path.join(srcdir, 'config.ini'))
     broker = localcfg['mqtt']['broker']
+    mqport = int(localcfg['mqtt']['mqport'])
+    auth = {'username': localcfg['mqtt']['username'], 'password': localcfg['mqtt']['password']}
+    tls = getTlsConfig(localcfg)
+    clientid = clientId('serverstatus')
+
+    topicroot = 'testing'
     hname = platform.uname().node
-    topic = f'testing/{hname}/test'
-    client = mqtt.Client(hname)
-    client.on_connect = on_connect
-    client.on_publish = on_publish
-    if localcfg['mqtt']['username'] != '':
-        client.username_pw_set(localcfg['mqtt']['username'], localcfg['mqtt']['password'])
-    client.connect(broker, 1883, 60)
-    ret = client.publish(topic, payload=f'test from {hname}', qos=0, retain=False)
-    print("send to {}, result {}".format(topic, ret))
+    msgs = [(f'{topicroot}/{hname}/test', f'test from {hname}', 1, True)]
+    
+    ret = multiple(msgs=msgs, hostname=broker, port=mqport, client_id=clientid, keepalive=60, auth=auth, tls=tls)
+    print("send from {}, result {}".format(hname, ret))
 
 
 if __name__ == '__main__':

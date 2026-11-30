@@ -1,10 +1,10 @@
 ---
 - hosts: "{{host | default ('ohserver')}}"
   vars_files: 
-    - "/mnt/c/Users/{{ lookup('env','USER' )}}/OneDrive/dev/apikeys/mqvariables.enc"
-    - "/mnt/c/Users/{{ lookup('env','USER' )}}/OneDrive/dev/apikeys/tuyakeys.enc"
+    - /mnt/c/Users/{{ lookup('env','USER' )}}/apikeys/mqvariables.enc
+#    - "/mnt/c/Users/{{ lookup('env','USER' )}}/apikeys/tuyakeys.enc"
   vars:
-    srcdir: "/mnt/c/Users/{{ lookup('env','USER' )}}/OneDrive/dev/pi-meteortools/otherservers"
+    srcdir: "/mnt/c/Users/{{ lookup('env','USER' )}}/OneDrive/dev/meteorhunting/pi-meteortools/otherservers"
     destdir: ~/src/tackley-tools
     destdir2: ~/src/tuya-mqtt
   tasks:
@@ -18,9 +18,9 @@
     - {src: '{{srcdir}}/logToMQTT.sh', dest: '{{destdir}}/', mode: '755', backup: no }
     - {src: '{{srcdir}}/config.ini', dest: '{{destdir}}/', mode: '644', backup: no }
 
-    - {src: '{{srcdir}}/config.json', dest: '{{destdir2}}/', mode: '644', backup: no }
-    - {src: '{{srcdir}}/tuya-mqtt.service', dest: '{{destdir2}}/', mode: '644', backup: no }
-    - {src: '{{srcdir}}/devices.conf', dest: '{{destdir2}}/', mode: '644', backup: no }
+#    - {src: '{{srcdir}}/config.json', dest: '{{destdir2}}/', mode: '644', backup: no }
+#    - {src: '{{srcdir}}/tuya-mqtt.service', dest: '{{destdir2}}/', mode: '644', backup: no }
+#    - {src: '{{srcdir}}/devices.conf', dest: '{{destdir2}}/', mode: '644', backup: no }
 
   - name: update MQTT broker
     lineinfile:
@@ -53,60 +53,60 @@
       regexp: '"mqtt_pass"'
       line: '    "mqtt_pass": "{{ mqsenspassword }}"'
 
-  - name: Update Device keys 
-    ansible.builtin.replace:
-      path: '{{destdir2}}/devices.conf'
-      regexp: 'smartsocketkey'
-      replace: '{{ smartsocketkey }}'
-  - name: Update Device keys 
-    ansible.builtin.replace:
-      path: '{{destdir2}}/devices.conf'
-      regexp: 'smartsocketid'
-      replace: '{{ smartsocketid }}'
+#  - name: Update Device keys 
+#    ansible.builtin.replace:
+#      path: '{{destdir2}}/devices.conf'
+#      regexp: 'smartsocketkey'
+#      replace: '{{ smartsocketkey }}'
+#  - name: Update Device keys 
+#    ansible.builtin.replace:
+#      path: '{{destdir2}}/devices.conf'
+#      regexp: 'smartsocketid'
+#      replace: '{{ smartsocketid }}'
 
-  - name: Update Device keys 
-    ansible.builtin.replace:
-      path: '{{destdir2}}/devices.conf'
-      regexp: 'utility1key'
-      replace: '{{ utility1key }}'
-  - name: Update Device keys 
-    ansible.builtin.replace:
-      path: '{{destdir2}}/devices.conf'
-      regexp: 'utility1id'
-      replace: '{{ utility1id }}'
+#  - name: Update Device keys 
+#    ansible.builtin.replace:
+#      path: '{{destdir2}}/devices.conf'
+#      regexp: 'utility1key'
+#      replace: '{{ utility1key }}'
+#  - name: Update Device keys 
+#    ansible.builtin.replace:
+#      path: '{{destdir2}}/devices.conf'
+#      regexp: 'utility1id'
+#      replace: '{{ utility1id }}'
 
-  - name: Update Device keys 
-    ansible.builtin.replace:
-      path: '{{destdir2}}/devices.conf'
-      regexp: 'utility2key'
-      replace: '{{ utility2key }}'
-  - name: Update Device keys 
-    ansible.builtin.replace:
-      path: '{{destdir2}}/devices.conf'
-      regexp: 'utility2id'
-      replace: '{{ utility2id }}'
+#  - name: Update Device keys 
+#    ansible.builtin.replace:
+#      path: '{{destdir2}}/devices.conf'
+#      regexp: 'utility2key'
+#      replace: '{{ utility2key }}'
+#  - name: Update Device keys 
+#    ansible.builtin.replace:
+#      path: '{{destdir2}}/devices.conf'
+#      regexp: 'utility2id'
+#      replace: '{{ utility2id }}'
+#
+#  - name: Update Device keys 
+#     ansible.builtin.replace:
+#      path: '{{destdir2}}/devices.conf'
+#      regexp: 'chestfreezerkey'
+#      replace: '{{ chestfreezerkey }}'
+#  - name: Update Device keys 
+#    ansible.builtin.replace:
+#      path: '{{destdir2}}/devices.conf'
+#      regexp: 'chestfreezerid'
+#      replace: '{{ chestfreezerid }}'
 
-  - name: Update Device keys 
-    ansible.builtin.replace:
-      path: '{{destdir2}}/devices.conf'
-      regexp: 'chestfreezerkey'
-      replace: '{{ chestfreezerkey }}'
-  - name: Update Device keys 
-    ansible.builtin.replace:
-      path: '{{destdir2}}/devices.conf'
-      regexp: 'chestfreezerid'
-      replace: '{{ chestfreezerid }}'
-
-  - name: Update Device keys 
-    ansible.builtin.replace:
-      path: '{{destdir2}}/devices.conf'
-      regexp: 'fankey'
-      replace: '{{ fankey }}'
-  - name: Update Device keys 
-    ansible.builtin.replace:
-      path: '{{destdir2}}/devices.conf'
-      regexp: 'fanid'
-      replace: '{{ fanid }}'
+#  - name: Update Device keys 
+#    ansible.builtin.replace:
+#      path: '{{destdir2}}/devices.conf'
+#      regexp: 'fankey'
+#      replace: '{{ fankey }}'
+#  - name: Update Device keys 
+#    ansible.builtin.replace:
+#      path: '{{destdir2}}/devices.conf'
+#      regexp: 'fanid'
+#      replace: '{{ fanid }}'
 
 #  - name: install cronjobs and python modules
 #    shell: '{{ destdir }}/install.sh'
