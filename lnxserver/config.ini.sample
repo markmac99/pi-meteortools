@@ -1,0 +1,13 @@
+#
+# copyright (c) Mark McIntyre
+#
+# config file
+[mqtt]
+BROKER=wxsatpi
+USERNAME=mquser
+PASSWORD=mqpass
+MQPORT=1883
+CAFILE=
+
+[hosts]
+hostlist=wordpresssite,ukmbatch,calcserver

@@ -4,7 +4,6 @@
 #
 #
 
-import paho.mqtt.client as mqtt
 from paho.mqtt.publish import multiple
 import os
 import sys
